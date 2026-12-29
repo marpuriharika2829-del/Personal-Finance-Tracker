@@ -107,13 +107,19 @@ Personal-Finance-Tracker/
 ## 7. Application Screenshots
 
 ### Dashboard
-<!-- Add dashboard screenshot here -->
+The dashboard provides an overview of income, expenses, and financial activities.
+
+![Dashboard](dashboard.png)
 
 ### Transactions and Filters
-<!-- Add transactions screenshot here -->
+Users can view, search, and filter their financial transactions.
+
+![Transactions and Filters](transactions-and-filters.png)
 
 ### Add Expense
-<!-- Add add-expense screenshot here -->
+Users can enter and record their daily expenses.
+
+![Add Expense](add-expense.png)
 
 ## 8. Live Application
 
