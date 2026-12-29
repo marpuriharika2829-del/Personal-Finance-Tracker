@@ -19,28 +19,39 @@ function App() {
     !!localStorage.getItem('token')
   )
 
+  // Expenses
   const [expenses, setExpenses] = useState([])
   const [title, setTitle] = useState('')
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('')
   const [date, setDate] = useState('')
   const [editId, setEditId] = useState(null)
+
+  // Income
+  const [incomes, setIncomes] = useState([])
+  const [incomeTitle, setIncomeTitle] = useState('')
+  const [incomeAmount, setIncomeAmount] = useState('')
+  const [incomeSource, setIncomeSource] = useState('')
+  const [incomeDate, setIncomeDate] = useState('')
+  const [incomeEditId, setIncomeEditId] = useState(null)
+
   const [loading, setLoading] = useState(false)
 
-  // Search and monthly filter
+  // Search and filter
   const [search, setSearch] = useState('')
   const [selectedMonth, setSelectedMonth] = useState('')
 
-  const totalIncome = 30000
+  // Dashboard calculations
+  const totalIncome = incomes.reduce(
+    (total, income) => total + Number(income.amount), 0
+  )
 
   const totalExpenses = expenses.reduce(
-    (total, expense) => total + Number(expense.amount),
-    0
+    (total, expense) => total + Number(expense.amount), 0
   )
 
   const totalBalance = totalIncome - totalExpenses
 
-  // Filter expenses by month and search
   const filteredExpenses = expenses.filter((expense) => {
     const matchesMonth =
       selectedMonth === '' ||
@@ -53,7 +64,7 @@ function App() {
     return matchesMonth && matchesSearch
   })
 
-  // Calculate category-wise expenses
+  // Expense chart
   const categoryTotals = filteredExpenses.reduce((result, expense) => {
     const expenseCategory = expense.category
 
@@ -65,20 +76,18 @@ function App() {
 
   const chartData = {
     labels: Object.keys(categoryTotals),
-    datasets: [
-      {
-        label: 'Expenses',
-        data: Object.values(categoryTotals),
-        backgroundColor: [
-          '#6366f1',
-          '#f59e0b',
-          '#10b981',
-          '#ec4899',
-          '#8b5cf6'
-        ],
-        borderWidth: 1
-      }
-    ]
+    datasets: [{
+      label: 'Expenses',
+      data: Object.values(categoryTotals),
+      backgroundColor: [
+        '#6366f1',
+        '#f59e0b',
+        '#10b981',
+        '#ec4899',
+        '#8b5cf6'
+      ],
+      borderWidth: 1
+    }]
   }
 
   const chartOptions = {
@@ -93,9 +102,11 @@ function App() {
   useEffect(() => {
     if (isLoggedIn) {
       fetchExpenses()
+      fetchIncome()
     }
   }, [isLoggedIn])
 
+  // Fetch expenses
   async function fetchExpenses() {
     setLoading(true)
 
@@ -113,14 +124,31 @@ function App() {
     }
   }
 
+  // Fetch income
+  async function fetchIncome() {
+    try {
+      const response = await API.get('/income/')
+      setIncomes(response.data)
+    } catch (error) {
+      if (error.response?.status === 401) {
+        logout()
+      } else {
+        alert('Unable to load income. Please try again.')
+      }
+    }
+  }
+
   function logout() {
     localStorage.removeItem('token')
     setIsLoggedIn(false)
     setExpenses([])
-    clearForm()
+    setIncomes([])
+    clearExpenseForm()
+    clearIncomeForm()
   }
 
-  function clearForm() {
+  // Clear expense form
+  function clearExpenseForm() {
     setTitle('')
     setAmount('')
     setCategory('')
@@ -128,6 +156,16 @@ function App() {
     setEditId(null)
   }
 
+  // Clear income form
+  function clearIncomeForm() {
+    setIncomeTitle('')
+    setIncomeAmount('')
+    setIncomeSource('')
+    setIncomeDate('')
+    setIncomeEditId(null)
+  }
+
+  // Add or update expense
   async function addExpense(e) {
     e.preventDefault()
 
@@ -144,7 +182,7 @@ function App() {
     const expenseData = {
       title: title.trim(),
       amount: Number(amount),
-      category: category,
+      category,
       expense_date: date,
       description: ''
     }
@@ -158,7 +196,7 @@ function App() {
         alert('Expense added successfully!')
       }
 
-      clearForm()
+      clearExpenseForm()
       fetchExpenses()
 
     } catch (error) {
@@ -186,11 +224,10 @@ function App() {
 
     try {
       await API.delete(`/expenses/${id}`)
-
       alert('Expense deleted successfully!')
 
       if (editId === id) {
-        clearForm()
+        clearExpenseForm()
       }
 
       fetchExpenses()
@@ -203,6 +240,86 @@ function App() {
     }
   }
 
+  // Add or update income
+  async function addIncome(e) {
+    e.preventDefault()
+
+    if (
+      !incomeTitle.trim() ||
+      !incomeAmount ||
+      !incomeSource ||
+      !incomeDate
+    ) {
+      alert('Please fill all income fields!')
+      return
+    }
+
+    if (Number(incomeAmount) <= 0) {
+      alert('Enter a valid income amount!')
+      return
+    }
+
+    const incomeData = {
+      title: incomeTitle.trim(),
+      amount: Number(incomeAmount),
+      source: incomeSource,
+      income_date: incomeDate,
+      description: ''
+    }
+
+    try {
+      if (incomeEditId !== null) {
+        await API.put(`/income/${incomeEditId}`, incomeData)
+        alert('Income updated successfully!')
+      } else {
+        await API.post('/income/', incomeData)
+        alert('Income added successfully!')
+      }
+
+      clearIncomeForm()
+      fetchIncome()
+
+    } catch (error) {
+      alert(
+        error.response?.data?.detail ||
+        'Unable to save income. Please try again.'
+      )
+    }
+  }
+
+  function editIncome(income) {
+    setIncomeEditId(income.id)
+    setIncomeTitle(income.title)
+    setIncomeAmount(String(income.amount))
+    setIncomeSource(income.source)
+    setIncomeDate(income.income_date)
+  }
+
+  async function deleteIncome(id) {
+    const confirmDelete = window.confirm(
+      'Are you sure you want to delete this income?'
+    )
+
+    if (!confirmDelete) return
+
+    try {
+      await API.delete(`/income/${id}`)
+      alert('Income deleted successfully!')
+
+      if (incomeEditId === id) {
+        clearIncomeForm()
+      }
+
+      fetchIncome()
+
+    } catch (error) {
+      alert(
+        error.response?.data?.detail ||
+        'Unable to delete income.'
+      )
+    }
+  }
+
   if (!isLoggedIn) {
     return <Login onLogin={() => setIsLoggedIn(true)} />
   }
@@ -210,9 +327,10 @@ function App() {
   return (
     <div className="app">
 
+      {/* Header */}
       <div className="header">
         <div>
-          <h1>Personal Expense Tracker</h1>
+          <h1>Personal Finance Tracker</h1>
           <p>Manage your money smartly!</p>
         </div>
 
@@ -224,8 +342,7 @@ function App() {
         </button>
       </div>
 
-      {/* Dashboard Summary */}
-
+      {/* Dashboard */}
       <div className="dashboard">
 
         <div className="summary-card">
@@ -246,7 +363,6 @@ function App() {
       </div>
 
       {/* Expense Chart */}
-
       <div className="content-card">
         <h2>Expense Category Chart</h2>
 
@@ -259,8 +375,133 @@ function App() {
         )}
       </div>
 
-      {/* Add Expense */}
+      {/* Add Income */}
+      <div className="content-card">
 
+        <h2>
+          {incomeEditId !== null ? 'Edit Income' : 'Add New Income'}
+        </h2>
+
+        <form onSubmit={addIncome}>
+
+          <label>Income Title</label>
+          <input
+            type="text"
+            placeholder="Enter income title"
+            value={incomeTitle}
+            onChange={(e) => setIncomeTitle(e.target.value)}
+            required
+          />
+
+          <label>Amount</label>
+          <input
+            type="number"
+            placeholder="Enter income amount"
+            min="1"
+            value={incomeAmount}
+            onChange={(e) => setIncomeAmount(e.target.value)}
+            required
+          />
+
+          <label>Income Source</label>
+          <select
+            value={incomeSource}
+            onChange={(e) => setIncomeSource(e.target.value)}
+            required
+          >
+            <option value="">Select Source</option>
+            <option value="Salary">Salary</option>
+            <option value="Business">Business</option>
+            <option value="Freelancing">Freelancing</option>
+            <option value="Investment">Investment</option>
+            <option value="Other">Other</option>
+          </select>
+
+          <label>Date</label>
+          <input
+            type="date"
+            value={incomeDate}
+            onChange={(e) => setIncomeDate(e.target.value)}
+            required
+          />
+
+          <button type="submit">
+            {incomeEditId !== null ? 'Update Income' : 'Add Income'}
+          </button>
+
+          {incomeEditId !== null && (
+            <button
+              type="button"
+              onClick={clearIncomeForm}
+              style={{
+                background: '#64748b',
+                marginLeft: '10px'
+              }}
+            >
+              Cancel
+            </button>
+          )}
+
+        </form>
+      </div>
+
+      {/* Income Transactions */}
+      <div className="content-card">
+
+        <h2>Income Transactions</h2>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Source</th>
+              <th>Date</th>
+              <th>Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {incomes.map((income) => (
+              <tr key={income.id}>
+                <td>{income.title}</td>
+                <td>{income.source}</td>
+                <td>{income.income_date}</td>
+                <td>₹{income.amount}</td>
+
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => editIncome(income)}
+                    style={{ marginRight: '8px' }}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => deleteIncome(income.id)}
+                    style={{ background: '#dc2626' }}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+
+            {incomes.length === 0 && (
+              <tr>
+                <td colSpan="5">
+                  No income records found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+
+      </div>
+
+      {/* Add Expense */}
       <div className="content-card">
 
         <h2>
@@ -317,7 +558,7 @@ function App() {
           {editId !== null && (
             <button
               type="button"
-              onClick={clearForm}
+              onClick={clearExpenseForm}
               style={{
                 background: '#64748b',
                 marginLeft: '10px'
@@ -328,16 +569,12 @@ function App() {
           )}
 
         </form>
-
       </div>
 
-      {/* Recent Transactions */}
-
+      {/* Recent Expense Transactions */}
       <div className="content-card">
 
         <h2>Recent Transactions</h2>
-
-        {/* Search */}
 
         <label>Search Expense</label>
         <input
@@ -346,8 +583,6 @@ function App() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-
-        {/* Monthly Filter */}
 
         <label>Filter by Month</label>
         <input
