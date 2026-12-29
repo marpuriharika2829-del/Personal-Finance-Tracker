@@ -208,7 +208,6 @@ This project helped in understanding:
 
 B.Tech – Computer Science and Engineering (Artificial Intelligence)
 
-VEMU Institute of Technology
 
 ## 14. Conclusion
 
